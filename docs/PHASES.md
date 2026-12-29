@@ -4,21 +4,31 @@ This is the order we build SQLMentor in, and how we know each phase is finished.
 
 Read [CODING_GUIDE.md](CODING_GUIDE.md) before writing code.
 
+## Where we are
+
+**All 23 Figma screens are built in `frontend/`, using sample data. The backend has not been started.** [FRONTEND_MAP.md](FRONTEND_MAP.md) lists every screen and how to open it.
+
+So from phase 3 on, each phase means: build the backend part, then connect the existing screens to it. To connect a feature:
+
+1. Add its calls to `frontend/src/api/`.
+2. Load the data with TanStack Query, and add loading, empty and error states.
+3. Delete the feature's `mockData.ts` and its "not connected" messages.
+
 ## Summary
 
-| Phase | Result | Depends on |
-|---|---|---|
-| 1. Setup | Backend, frontend and app database start | None |
-| 2. Query runner | SQL runs safely in child processes | 1 |
-| 3. Login and roles | Students and admins can log in | 1 |
-| 4. Databases | Students have private databases | 2, 3 |
-| 5. Playground | Students run, save and undo queries | 4 |
-| 6. Admin and practice | Admins publish challenges, students solve them | 2, 3, 4 |
-| 7. Progress and Home | Students see their figures | 5, 6 |
-| 8. AI tutor | Queries are explained and corrected | 5, 6 |
-| 9. Finish | All acceptance tests pass | All |
+| Phase | Result | Depends on | Screens | Backend |
+|---|---|---|---|---|
+| 1. Setup | Backend, frontend and app database start | None | Built | To do |
+| 2. Query runner | SQL runs safely in child processes | 1 | None needed | To do |
+| 3. Login and roles | Students and admins can log in | 1 | Built | To do |
+| 4. Databases | Students have private databases | 2, 3 | Built for `campus` | To do |
+| 5. Playground | Students run, save and undo queries | 4 | Built, without Monaco | To do |
+| 6. Admin and practice | Admins publish challenges, students solve them | 2, 3, 4 | Built | To do |
+| 7. Progress and Home | Students see their figures | 5, 6 | Built | To do |
+| 8. AI tutor | Queries are explained and corrected | 5, 6 | Built | To do |
+| 9. Finish | All acceptance tests pass | All | Checks to do | To do |
 
-Do phases 1 and 2 together as a group. The runner is the OS Lab part of the project, so every member should be able to explain it. After phase 3, work can be split between the backend, the student screens, and admin with practice.
+Do phases 1 and 2 together as a group. The runner is the OS Lab part of the project, so every member should be able to explain it. After phase 3, split the work by feature: one person takes databases and the playground, one takes admin and practice, and one takes progress and the tutor. Each person builds the backend part and connects its screens.
 
 ## Phase 1: Setup
 
@@ -26,8 +36,10 @@ Do phases 1 and 2 together as a group. The runner is the OS Lab part of the proj
 - Backend container and a FastAPI app with `GET /api/health`
 - Settings read from environment variables, and `.env.example`
 - `app.db` in WAL mode, with the seven SRS tables plus `sessions`
-- React, TypeScript, Vite and Tailwind, with the dark blue theme and clause colours
-- pytest and the lint tools
+- `src/api/` with one fetch client, TanStack Query, and a Vite proxy that sends `/api` to the backend
+- pytest, Ruff and ESLint; `npm run lint` fails until ESLint is installed
+
+**Already done:** React, TypeScript, Vite and Tailwind, with the theme and clause colours
 
 **Done when**
 - One command starts the backend, and one starts the frontend
@@ -60,7 +72,10 @@ The `sessions` table is not in SRS section 6 or Figure 6. Add it to both.
 - Register, log in and log out, with Argon2 hashes and server-side sessions
 - `current_user` and `require_admin` checks
 - A script that creates the first admin, since registration only creates students
-- Log in and Create account screens, the top menu and route guards
+- Connect the Log in and Create account screens, including messages for a wrong password and an email already in use
+- Remove the mock login, which accepts any password and treats any email starting with `admin` as an admin
+
+**Already done:** both screens, the student and admin menus, and the route guards
 
 **Done when**
 - A second account with the same email is refused
@@ -75,7 +90,10 @@ The `sessions` table is not in SRS section 6 or Figure 6. Add it to both.
 - The `campus` sample: 4 departments, 12 students, 6 courses, 20 enrollments
 - Private copies, and reset to the original
 - Databases created from a student's script, checked before anything is saved
-- Databases screen, and the Tables and relationships screen
+- Connect both database screens, with records for every table and a working reset
+- A table diagram that lays out any database; the current one is drawn by hand for `campus`
+
+**Already done:** the Databases screen, and the Tables and relationships screen for `campus`
 
 **Done when**
 - Two students have separate copies of `campus`
@@ -88,9 +106,11 @@ The `sessions` table is not in SRS section 6 or Figure 6. Add it to both.
 
 **Build**
 - `POST /api/runs` to submit a job, and `GET /api/runs/{id}` to follow it
-- Monaco editor, results table, row count, run time and SQLite's error message
 - Undo of the last change, saved queries and full history
-- The waiting, time-out and data changed states
+- Monaco inside `components/SqlEditor.tsx`, replacing the small editor there now; keep the clause numbers, line highlights and Ctrl + Enter
+- Connect the playground and My queries, with polling while a job waits or runs
+
+**Already done:** results, errors, and the waiting, time-out and data changed states, shown for example queries only
 
 **Done when**
 - Tests 1 and 7 pass from the browser
@@ -103,11 +123,14 @@ The `sessions` table is not in SRS section 6 or Figure 6. Add it to both.
 **Covers:** FR-31 to FR-37, FR-43 to FR-46, and FR-47 (optional)
 
 **Build**
-- Exercise list and editor, with drafts and three hints
+- Saving, drafts and publishing for exercises, each with three hints
 - A test run of the correct answer, which must succeed before publishing
-- Challenge list with level and topic filters
 - Answer checking: run both answers on fresh copies and compare the rows
-- A starter set of challenges at all three levels
+- A starter set of challenges at all three levels; only "Students with no courses" has a task now
+- Connect the challenge and admin screens
+- Remove the correct answer that the sample data now holds in the browser
+
+**Already done:** the challenge list with filters, the challenge page with hints and results, and both admin screens
 
 **Done when**
 - Test 6 passes
@@ -121,7 +144,10 @@ The `sessions` table is not in SRS section 6 or Figure 6. Add it to both.
 
 **Build**
 - Solved totals, success rate, topics weakest first, and challenges solved each week
-- Home screen: next challenge, weakest topic, recent queries and databases
+- The next challenge, weakest topic and recent queries for Home
+- Connect the Progress and Home screens
+
+**Already done:** both screens, including the charts
 
 **Done when**
 - Figures match a small set of attempts worked out by hand
@@ -134,9 +160,13 @@ The `sessions` table is not in SRS section 6 or Figure 6. Add it to both.
 
 **Build**
 - One LLM module, with Gemini or Groq chosen by a setting
-- Explain, Improve and Query plan tabs, and the question box
+- Answers for the Explain, Improve and Query plan tabs, and the question box
 - Help for syntax errors, wrong joins and slow queries
 - A clear message when the service is missing, slow or over its limit
+- Somewhere to show the answer to a typed question; the Figma screens only show the question box
+- A way to ask for a query in plain language (FR-28), which the Figma screens don't show
+
+**Already done:** the tutor panel with its three tabs, step highlighting and "Use this fix"
 
 **Done when**
 - Test 2 passes in full, and test 8 passes
@@ -149,7 +179,8 @@ The `sessions` table is not in SRS section 6 or Figure 6. Add it to both.
 **Covers:** NFR-10 and all acceptance tests
 
 **Build**
-- Keyboard and contrast checks on every screen
+- Keyboard and contrast checks on every screen, and phone-width checks on the admin screens
+- Fonts bundled with the app; they load from Google now
 - React built into static files and served by FastAPI
 - README with setup steps, and a demo script
 
@@ -162,6 +193,9 @@ A public deployment is optional. If we want one, it comes after this phase.
 
 ## Progress
 
+Tick a phase only when its "Done when" list passes with real data.
+
+- [x] Screens: all 23 built with sample data
 - [ ] Phase 1: Setup
 - [ ] Phase 2: Query runner
 - [ ] Phase 3: Login and roles

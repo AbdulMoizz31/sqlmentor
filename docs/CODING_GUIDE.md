@@ -19,7 +19,7 @@ You don't need Python on Windows to run the backend, but installing it gives bet
 | Part | Choice |
 |---|---|
 | Frontend | React, TypeScript, Vite, Tailwind CSS |
-| Frontend libraries | React Router, TanStack Query, Monaco, React Flow, Recharts |
+| Frontend libraries | React Router, Zustand, Lucide icons; to add when needed: TanStack Query, Monaco, React Flow, Recharts |
 | Backend | Python, FastAPI, Pydantic |
 | App database | SQLite with SQLAlchemy |
 | Student SQL | Python's `sqlite3`, in child processes only |
@@ -42,6 +42,9 @@ Agree as a group before adding another library.
 | `frontend/src/api/` | All calls to the backend | Hold UI |
 | `frontend/src/components/` | Shared UI such as buttons and tables | Call the API |
 | `frontend/src/features/` | One folder per section of the app | Import from another feature's internals |
+| `frontend/src/lib/` | Small helpers such as `cn` | Hold UI or call the API |
+| `frontend/src/store/` | Shared browser state (Zustand) | Hold server data once `src/api/` exists |
+| `frontend/src/types/` | Types used by more than one feature | Include fields students must not see |
 
 ## 4. Rules that must never be broken
 

@@ -27,3 +27,4 @@ Thumbs.db
 
 # SRS and design documents (contain names and student IDs)
 *.docx
+screens/
