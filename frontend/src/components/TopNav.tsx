@@ -1,6 +1,6 @@
-import { NavLink } from 'react-router-dom';
+import { Link, NavLink } from 'react-router-dom';
 import { cn } from '@/lib/utils';
-import { useAppStore } from '@/store/useAppStore';
+import { useAuth } from '@/lib/auth';
 
 const navItems = [
   { label: 'Home', to: '/' },
@@ -12,7 +12,7 @@ const navItems = [
 ];
 
 export function TopNav() {
-  const { user, logout } = useAppStore();
+  const { user, logout } = useAuth();
 
   return (
     <div className="flex min-h-16 flex-wrap items-stretch border-b border-line bg-surface px-6">
@@ -40,7 +40,7 @@ export function TopNav() {
         ))}
       </nav>
       <div className="ml-auto flex h-[63px] items-center gap-8 text-sm">
-        <span>{user?.name}</span>
+        <Link to="/profile" className="max-w-48 truncate hover:underline">{user?.name}</Link>
         <button type="button" onClick={logout} className="text-muted underline underline-offset-2 hover:text-content">Log out</button>
       </div>
     </div>

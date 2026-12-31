@@ -11,17 +11,34 @@ import { cn } from '@/lib/utils';
 const control = 'w-full rounded border border-control bg-surface px-3 text-[15px] text-content placeholder:text-muted';
 const labelClass = 'mb-1.5 block text-sm font-medium leading-5';
 
-export function Input({ label, className, ...props }: InputHTMLAttributes<HTMLInputElement> & { label?: string }) {
+interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
+  label?: string;
+  error?: string;
+}
+
+export function Input({ label, error, className, ...props }: InputProps) {
   const id = useId();
   return (
     <div className="min-w-0 flex-1">
       {label && <label htmlFor={id} className={labelClass}>{label}</label>}
-      <input id={id} className={cn(control, 'h-11', className)} {...props} />
+      <input
+        id={id}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? `${id}-error` : undefined}
+        className={cn(control, 'h-11', error && 'border-danger', className)}
+        {...props}
+      />
+      {error && <p id={`${id}-error`} className="mt-1.5 text-sm text-danger">{error}</p>}
     </div>
   );
 }
 
-export function Textarea({ label, className, ...props }: TextareaHTMLAttributes<HTMLTextAreaElement> & { label: string }) {
+interface TextareaProps extends TextareaHTMLAttributes<HTMLTextAreaElement> {
+  label: string;
+  error?: string;
+}
+
+export function Textarea({ label, error, className, ...props }: TextareaProps) {
   const id = useId();
   return (
     <div className="min-w-0">
@@ -29,9 +46,12 @@ export function Textarea({ label, className, ...props }: TextareaHTMLAttributes<
       <textarea
         id={id}
         spellCheck={false}
-        className={cn(control, 'block resize-none py-[11px] font-mono text-[13px] leading-[22px]', className)}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? `${id}-error` : undefined}
+        className={cn(control, 'block resize-none py-[11px] font-mono text-[13px] leading-[22px]', error && 'border-danger', className)}
         {...props}
       />
+      {error && <p id={`${id}-error`} className="mt-1.5 text-sm text-danger">{error}</p>}
     </div>
   );
 }

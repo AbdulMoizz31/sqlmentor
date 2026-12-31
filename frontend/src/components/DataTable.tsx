@@ -23,12 +23,12 @@ export function DataTable({ caption, columns, rows, code = false, compact = fals
       <table className="w-full table-fixed border-separate border-spacing-0 text-left text-[15px]" style={{ minWidth }}>
         <caption className="sr-only">{caption}</caption>
         <colgroup>
-          {columns.map((c) => <col key={c.label} style={{ width: c.width }} />)}
+          {columns.map((c, i) => <col key={i} style={{ width: c.width }} />)}
         </colgroup>
         <thead>
           <tr className={cn('bg-raised text-[13px]', code ? 'h-[38px] font-mono' : 'h-[34px]')}>
-            {columns.map((c) => (
-              <th key={c.label} scope="col" className={cn('px-4 py-0 font-semibold', c.align && 'text-right')}>{c.label}</th>
+            {columns.map((c, i) => (
+              <th key={i} scope="col" className={cn('px-4 py-0 font-semibold', c.align && 'text-right')}>{c.label}</th>
             ))}
           </tr>
         </thead>

@@ -1,25 +1,36 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { Button, Input, TextLink } from '@/components';
-import { useAppStore } from '@/store/useAppStore';
+import { supabase } from '@/lib/supabase';
 import { AuthLayout } from './AuthLayout';
+import { authMessage, emailError } from './validate';
 
 export function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const login = useAppStore((s) => s.login);
-  const navigate = useNavigate();
+  const [checked, setChecked] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState<string | null>(null);
 
-  const handleSubmit = () => {
-    const user = login(email);
-    navigate(user.role === 'admin' ? '/admin/exercises' : '/');
+  const errors = { email: emailError(email), password: password ? undefined : 'Enter your password.' };
+
+  const handleSubmit = async () => {
+    setChecked(true);
+    setFailure(null);
+    if (errors.email || errors.password) return;
+    setBusy(true);
+    // RedirectIfLoggedIn moves on once the profile has loaded.
+    const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+    if (error) {
+      setFailure(authMessage(error));
+      setBusy(false);
+    }
   };
 
   return (
-    <AuthLayout title="Log in" onSubmit={handleSubmit} footer={<TextLink to="/register">I need an account</TextLink>}>
-      <Input label="University email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
-      <Input label="Password" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
-      <Button type="submit" variant="primary" className="w-full">Log in</Button>
+    <AuthLayout title="Log in" error={failure} onSubmit={() => void handleSubmit()} footer={<TextLink to="/register">I need an account</TextLink>}>
+      <Input label="University email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} error={checked ? errors.email : undefined} />
+      <Input label="Password" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} error={checked ? errors.password : undefined} />
+      <Button type="submit" variant="primary" className="w-full" disabled={busy}>{busy ? 'Logging in...' : 'Log in'}</Button>
     </AuthLayout>
   );
 }

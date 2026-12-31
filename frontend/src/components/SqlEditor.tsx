@@ -1,4 +1,4 @@
-// A small highlighted editor. Phase 5 replaces the inside of this component with Monaco (SRS 2.3);
+// A small highlighted editor. A later sprint replaces the inside of this component with Monaco (SRS 2.3);
 // keep the props the same so the pages do not change.
 import { useId, type KeyboardEvent } from 'react';
 import { CLAUSE_TEXT, highlightSql, type Clause } from '@/lib/sql';

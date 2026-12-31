@@ -1,18 +1,41 @@
 # SQLMentor coding guide
 
-What to install, where code goes and the rules it must follow. The build order is in [PHASES.md](PHASES.md). If this guide and the SRS disagree, the SRS wins.
+What to install, where code goes and the rules it must follow. The current work is in [SPRINTS.md](SPRINTS.md). If this guide and the SRS disagree, the SRS wins, except for the changes listed at the end of SPRINTS.md.
 
 ## 1. What you need
 
 | Tool | Used for |
 |---|---|
 | Git | Version control |
-| Docker Desktop with WSL2 | Running the backend on Linux; virtualization must be on in the BIOS |
+| Python 3.13 | Running the backend, directly on Windows |
 | Node.js, current LTS | Running the frontend |
 | VS Code | Editing, with the Python, Ruff, ESLint and Tailwind extensions |
-| Gemini or Groq API key | The tutor only, from phase 8 |
+| Access to the Supabase project | Database, login and file storage |
+| Gemini or Groq API key | The tutor only, from Sprint 3 |
 
-You don't need Python on Windows to run the backend, but installing it gives better editor support.
+**Set up the backend once**, in PowerShell:
+
+```powershell
+cd backend
+python -m venv .venv
+.venv\Scripts\python -m pip install -r requirements-dev.txt
+Copy-Item .env.example .env
+```
+
+Fill in `backend/.env`. Then copy `frontend/.env.example` to `frontend/.env.local` and fill that in too.
+
+**Run it**, in two terminals:
+
+- in `backend`: `.venv\Scripts\python -m uvicorn app.main:app --reload`
+- in `frontend`: `npm ci` once, then `npm run dev`
+
+**Sample accounts:** `ayesha@sqlmentor.test` is a student and `admin@sqlmentor.test` is an admin. The password is `SEED_PASSWORD` in `backend/.env`. The records are already in Supabase; `.venv\Scripts\python -m seeds.seed` adds any that are missing.
+
+**If login says the clock is wrong,** sync the time in Windows: Settings > Time & Language > Date & time > Sync now.
+
+**Test it:** `.venv\Scripts\python -m pytest`, and `.venv\Scripts\python -m ruff check .`
+
+Start it with `python -m uvicorn`, not `uvicorn.exe`. The short command makes every child process load Uvicorn again, which slows each query.
 
 ## 2. Stack
 
@@ -21,7 +44,9 @@ You don't need Python on Windows to run the backend, but installing it gives bet
 | Frontend | React, TypeScript, Vite, Tailwind CSS |
 | Frontend libraries | React Router, Zustand, Lucide icons; to add when needed: TanStack Query, Monaco, React Flow, Recharts |
 | Backend | Python, FastAPI, Pydantic |
-| App database | SQLite with SQLAlchemy |
+| App database | Supabase Postgres |
+| Login | Supabase Auth |
+| Student database files | Supabase Storage, private bucket |
 | Student SQL | Python's `sqlite3`, in child processes only |
 | Processes | `multiprocessing` processes and pipes, with a semaphore |
 | Checks | Ruff, pytest, ESLint, Playwright |
@@ -35,10 +60,11 @@ Agree as a group before adding another library.
 | `backend/app/routers/` | HTTP: read the request, call a service, return a response | Hold business logic |
 | `backend/app/schemas/` | Request and response shapes | Query the database |
 | `backend/app/services/` | Business logic and app database queries | Know about HTTP |
-| `backend/app/runner/` | Child processes, pipes, semaphore, SQL guard | Open `app.db` |
+| `backend/app/runner/` | Child processes, pipes, semaphore, SQL guard | Connect to Supabase |
 | `backend/app/tutor/` | Prompts and the LLM client | Run SQL |
-| `backend/seeds/` | Sample databases, exercises, admin script | Hold real passwords |
-| `backend/data/` | `app.db`, student databases, temporary copies | Be committed |
+| `backend/seeds/` | Sample databases and sample records | Hold real passwords |
+| `backend/data/` | Temporary copies while queries run | Be committed |
+| `supabase/migrations/` | Tables and access rules, one numbered file per change | Be edited after it has been run |
 | `frontend/src/api/` | All calls to the backend | Hold UI |
 | `frontend/src/components/` | Shared UI such as buttons and tables | Call the API |
 | `frontend/src/features/` | One folder per section of the app | Import from another feature's internals |
@@ -49,10 +75,10 @@ Agree as a group before adding another library.
 ## 4. Rules that must never be broken
 
 1. **Student SQL runs only in `runner/`.** This includes admin test answers, challenge checks and database scripts.
-2. **A child process never opens `app.db`.** It gets the path of one temporary copy and nothing else.
+2. **A child process never reaches Supabase.** It gets the path of one temporary copy and none of the keys.
 3. **Every route checks access on the server.** Hiding a button in React is not a check.
 4. **Every query for student data filters by `user_id`.** Return 404 for another student's item.
-5. **Secrets stay in `.env`.** Never commit them, log them or send them to the browser.
+5. **Secrets stay in `backend/.env`.** Never commit them, log them, paste them in a chat or send them to the browser. The browser may only have the Supabase URL and the public (publishable or anon) key.
 6. **Correct answers never reach a student's browser**, even in a field the screen doesn't show.
 7. **Suggested SQL never runs by itself.**
 
@@ -61,35 +87,36 @@ Agree as a group before adding another library.
 Follow this order for each job:
 
 1. Wait for the lock on that student database, then for a semaphore slot.
-2. Copy the database into `data/tmp/`.
+2. Download the student's file into a temporary folder.
 3. Start a child process with a pipe.
 4. Close the parent's copy of the pipe's write end, so the end of the data can be detected.
 5. Read the pipe while the child runs, until the result arrives or time runs out.
 6. On time-out, kill the child.
-7. Always `join()` the child, including after a kill.
-8. If the query changed data successfully, keep the old file for undo and move the copy into place with `os.replace()`.
-9. In `finally`, delete temporary files and release the slot and the lock.
+7. Always `join()` and `close()` the child, including after a kill, then release the slot.
+8. If the query changed data successfully, upload the copy as a new file, then point the `databases` row at it.
+9. Always delete the temporary files and release the lock.
 
 Also:
 
 - **Lock per database.** Without it, two jobs could copy the same file and one student change would be lost.
-- **Use the `spawn` start method.** Forking a server that has threads can deadlock.
+- **Use the `spawn` start method.** It is the only one on Windows, and naming it keeps a Linux host the same.
 - **Keep `child.py` imports small.** It must not import FastAPI, SQLAlchemy or the app settings, because it starts for every query.
 - **Never block the event loop.** Do process and pipe work in a worker thread.
 - **Run one Uvicorn worker.** The semaphore lives in its memory, and each extra worker would have its own.
 - **Limit rows in the child.** Fetch one more than the limit to know whether the result was cut.
 - **Block in SQLite.** Use `set_authorizer` with a list of allowed actions and refuse everything else. Test `ATTACH`, `DETACH`, `VACUUM INTO`, `PRAGMA` and `load_extension()`.
-- **Set the memory limit in the child**, with `resource.setrlimit`, before it opens the database.
+- **Set the memory limit in the child**, with SQLite's `hard_heap_limit`, before any student SQL runs.
+- **Avoid Windows-only code.** The app will probably be deployed on Linux.
 - **Read limits from settings:** slots, time, memory and rows.
 
 ## 6. Backend
 
 - Add type hints to every function, and use Pydantic models for every request and response.
-- Use SQLAlchemy or bound parameters for the app database. Never build SQL from strings.
-- Turn on `PRAGMA foreign_keys = ON` for every connection, since SQLite leaves it off by default.
+- Use bound parameters for every value in the app database. Never build SQL from user input.
+- Change tables only with a new file in `supabase/migrations/`.
 - Store times in UTC, and convert them in the browser.
 - Catch specific exceptions. Never use a bare `except:` or hide an error.
-- Log job IDs, status and run time. Never log passwords, session IDs or keys.
+- Log job IDs, status and run time. Never log passwords, login tokens or keys.
 
 **API style**
 
@@ -107,19 +134,20 @@ Also:
 
 **Login**
 
-- Hash passwords with Argon2.
-- Create a random session ID, store only its hash, and give it an expiry date.
-- Send it in a cookie with `HttpOnly` and `SameSite=Lax`, plus `Secure` when using HTTPS.
+- React logs in with Supabase Auth and sends the access token to FastAPI with every request.
+- FastAPI checks the token's signature and expiry, then reads the role from `public.users`. Never trust a role sent by the browser.
 - Use the same message for a wrong email and a wrong password.
-- Registration always sets the role to `student`, whatever the request contains.
+- A new account is always a `student`. Only the database owner makes someone an admin.
 
 ## 7. Frontend
 
 - Use function components and TypeScript strict mode. Avoid `any`.
 - Load server data with TanStack Query, not `useEffect`.
-- Call the backend only through `src/api/`.
+- Call the backend only through `src/api/`. Use the Supabase client for login only.
 - Take colours from the theme, not from hex codes in components.
 - Give every screen that loads data a loading, empty and error state.
+- Check empty and wrong input in the form and again in the backend.
+- Ask for confirmation before every delete, and show a message when an action succeeds.
 - Follow the Figma file for layout and wording.
 - Show tutor text as text or safe Markdown. Never put it in `dangerouslySetInnerHTML`.
 - Use real buttons, links and labels, keep focus visible, and don't rely on colour alone.
@@ -154,8 +182,9 @@ Every setting goes in `.env.example` with a safe example value.
 |---|---|
 | `QUERY_SLOTS` | `3` |
 | `QUERY_TIMEOUT_SECONDS` | `5` |
-| `QUERY_MEMORY_MB` | `256` |
+| `QUERY_MEMORY_MB` | `128` |
 | `QUERY_ROW_LIMIT` | `500` |
+| `QUERY_DATABASE_MB` | `20` |
 | `LLM_PROVIDER` | `gemini` |
 | `LLM_API_KEY` | empty |
 
@@ -171,7 +200,7 @@ The 5 seconds comes from the SRS. The other values are starting points to test a
 
 ## 12. Git
 
-- Don't push to `main` directly. Use a branch such as `phase-2/query-runner` and a pull request.
+- Don't push to `main` directly. Use a branch such as `sprint/saved-queries` and a pull request.
 - Another member reviews each pull request. For runner changes, all three should read it.
 - Keep commits small, with a clear message such as `Release slot after time-out`.
 - Never commit `.env`, database files or `node_modules`.
@@ -184,3 +213,17 @@ The 5 seconds comes from the SRS. The other values are starting points to test a
 - [ ] No secrets or student data in the changes
 - [ ] The screen matches Figma and works with the keyboard
 - [ ] `.env.example` and the docs are up to date
+
+## Deployment
+
+The backend goes on Render and the frontend on Vercel. Both read their settings from this repository, so push it to GitHub first.
+
+1. **Render:** choose New > Blueprint and pick the repository. It reads `render.yaml` and asks for `SUPABASE_URL`, `SUPABASE_SECRET_KEY` and `DATABASE_URL`. Copy them from `backend/.env`.
+2. Open `/api/health` on the Render address. It should show `{"status":"ok"}`.
+3. If that address is not `https://sqlmentor-api.onrender.com`, change it in `frontend/vercel.json`.
+4. **Vercel:** import the repository and set the root directory to `frontend`. Add the two `VITE_` variables from `frontend/.env.local`.
+5. Open the Vercel address and log in with a sample account.
+
+- Keep one Uvicorn worker. The semaphore and the waiting jobs live in its memory.
+- Render's free plan sleeps when nobody uses it, so the first request can take about a minute. Open the site before a demo.
+- Never put `SUPABASE_SECRET_KEY` or `DATABASE_URL` in Vercel. Everything there can reach the browser.

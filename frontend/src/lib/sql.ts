@@ -28,9 +28,3 @@ export function highlightSql(line: string): { text: string; clause?: Clause }[] 
     .filter(Boolean)
     .map((text) => ({ text, clause: KEYWORDS.find(([pattern]) => pattern.test(text))?.[1] }));
 }
-
-/** Lets the mock-up recognise a query whatever its spacing. */
-export function sameSql(a: string, b: string): boolean {
-  const clean = (sql: string) => sql.replace(/\s+/g, ' ').replace(/;\s*$/, '').trim().toLowerCase();
-  return clean(a) === clean(b);
-}

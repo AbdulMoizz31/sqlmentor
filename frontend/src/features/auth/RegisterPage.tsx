@@ -1,27 +1,40 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { Button, Input, TextLink } from '@/components';
-import { useAppStore } from '@/store/useAppStore';
+import { supabase } from '@/lib/supabase';
 import { AuthLayout } from './AuthLayout';
+import { authMessage, emailError, MIN_PASSWORD } from './validate';
 
 export function RegisterPage() {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const register = useAppStore((s) => s.register);
-  const navigate = useNavigate();
+  const [checked, setChecked] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState<string | null>(null);
 
-  const handleSubmit = () => {
-    register(name.trim(), email);
-    navigate('/');
+  const errors = {
+    name: name.trim() ? undefined : 'Enter your name.',
+    email: emailError(email),
+    password: password.length < MIN_PASSWORD ? `Use at least ${MIN_PASSWORD} characters.` : undefined,
+  };
+
+  const handleSubmit = async () => {
+    setChecked(true);
+    setFailure(null);
+    if (errors.name || errors.email || errors.password) return;
+    setBusy(true);
+    const { data, error } = await supabase.auth.signUp({ email: email.trim(), password, options: { data: { name: name.trim() } } });
+    if (error) setFailure(authMessage(error));
+    else if (!data.session) setFailure('Check your email and follow the link, then log in.');
+    if (error || !data.session) setBusy(false);
   };
 
   return (
-    <AuthLayout title="Create your account" onSubmit={handleSubmit} footer={<TextLink to="/login">I already have an account</TextLink>}>
-      <Input label="Full name" autoComplete="name" required value={name} onChange={(e) => setName(e.target.value)} />
-      <Input label="University email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
-      <Input label="Password" type="password" autoComplete="new-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
-      <Button type="submit" variant="primary" className="w-full">Create account</Button>
+    <AuthLayout title="Create your account" error={failure} onSubmit={() => void handleSubmit()} footer={<TextLink to="/login">I already have an account</TextLink>}>
+      <Input label="Full name" autoComplete="name" maxLength={80} value={name} onChange={(e) => setName(e.target.value)} error={checked ? errors.name : undefined} />
+      <Input label="University email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} error={checked ? errors.email : undefined} />
+      <Input label="Password" type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} error={checked ? errors.password : undefined} />
+      <Button type="submit" variant="primary" className="w-full" disabled={busy}>{busy ? 'Creating account...' : 'Create account'}</Button>
     </AuthLayout>
   );
 }

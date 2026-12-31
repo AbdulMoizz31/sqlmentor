@@ -13,12 +13,13 @@ const CLAUSE_ORDER: { clause: Clause; name: string; does: string }[] = [
 
 interface AuthLayoutProps {
   title: string;
+  error: string | null;
   onSubmit: () => void;
   children: ReactNode;
   footer: ReactNode;
 }
 
-export function AuthLayout({ title, onSubmit, children, footer }: AuthLayoutProps) {
+export function AuthLayout({ title, error, onSubmit, children, footer }: AuthLayoutProps) {
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
     onSubmit();
@@ -48,7 +49,10 @@ export function AuthLayout({ title, onSubmit, children, footer }: AuthLayoutProp
       <section className="flex items-center justify-center px-6 py-10">
         <div className="w-full max-w-[400px]">
           <h1 className="mb-5 text-[28px] font-semibold leading-9">{title}</h1>
-          <form onSubmit={handleSubmit} className="space-y-5">{children}</form>
+          <form noValidate onSubmit={handleSubmit} className="space-y-5">
+            {error && <p role="alert" className="rounded bg-danger-soft px-3 py-2.5">{error}</p>}
+            {children}
+          </form>
           <p className="mt-5">{footer}</p>
         </div>
       </section>

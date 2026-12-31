@@ -1,10 +1,15 @@
 export { Badge, type BadgeVariant } from './Badge';
-export { Button, LinkButton, TextLink } from './Button';
+export { Button, LinkButton, TextButton, TextLink } from './Button';
 export { Card, CardTitle } from './Card';
 export { DataTable, type TableColumn } from './DataTable';
+export { ConfirmDialog, Dialog } from './Dialog';
 export { Input, Select, Textarea } from './Field';
+export { NameDialog } from './NameDialog';
 export { Notice } from './Notice';
 export { PageHeader } from './PageHeader';
 export { ProgressBar } from './ProgressBar';
+export { QueryOutcome } from './QueryOutcome';
+export { ResultTable } from './ResultTable';
 export { SqlEditor } from './SqlEditor';
+export { ErrorMessage, Loading } from './Status';
 export { TopNav } from './TopNav';

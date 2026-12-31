@@ -1,0 +1,26 @@
+# The backend on Render. Create it with New > Blueprint and pick this repository.
+services:
+  - type: web
+    name: sqlmentor-api
+    runtime: python
+    plan: free
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    # One worker only: the semaphore and the waiting jobs live in its memory.
+    startCommand: python -m uvicorn app.main:app --host 0.0.0.0 --port $PORT --workers 1
+    healthCheckPath: /api/health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.13.3
+      # Render asks for these three. Copy them from backend/.env and never commit them.
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SECRET_KEY
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      # The free plan has 512 MB of memory.
+      - key: QUERY_SLOTS
+        value: 2
+      - key: QUERY_MEMORY_MB
+        value: 64
